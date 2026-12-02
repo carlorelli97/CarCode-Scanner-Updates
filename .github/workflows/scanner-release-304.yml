@@ -34,8 +34,8 @@ jobs:
           gradle --no-daemon testDebugUnitTest assembleRelease
       - name: Firma originale e verifica aggiornamento
         env:
-          CARCODE_P12_BASE64: ${{ secrets.CARCODE_P12_BASE64 }}
-          CARCODE_P12_PASSWORD: ${{ secrets.CARCODE_P12_PASSWORD }}
+          CARCODE_P12_BASE64: ${{ secrets.CARCODE_SCANNER_NEW_P12_BASE64 }}
+          CARCODE_P12_PASSWORD: ${{ secrets.CARCODE_SCANNER_NEW_PASSWORD }}
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
