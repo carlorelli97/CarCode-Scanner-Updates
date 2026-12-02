@@ -1,6 +1,9 @@
 name: Pubblica CarCode Scanner 3.0
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['release-requests/scanner-3.0.txt']
 permissions:
   contents: write
 concurrency:
