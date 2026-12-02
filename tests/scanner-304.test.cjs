@@ -1,0 +1,18 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const read=p=>fs.readFileSync('app/src/main/'+p,'utf8');
+const html=read('assets/index.html'),sync=read('assets/sync.js'),activity=read('java/it/carcode/scanner/ScannerActivity.java'),main=read('java/it/carcode/scanner/MainActivity.java'),meta=read('assets/order-metadata.js'),nav=read('assets/navigation28.js'),widget=read('assets/details-widget.js');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];new vm.Script(script);
+const ctx=vm.createContext({});
+vm.runInContext(meta+script.slice(script.indexOf('function normalizeOrderSearch'),script.indexOf('const PAGE_SIZE='))+'\nthis.match=matchesOrderSearch;',ctx);
+const order={buyerName:'Mario Róssi',shippingAddress:{city:'Roma'},lines:[{sku:'TS-01',title:'T-shirt',variant:'Blu / M'}]};
+for(const [q,expected] of [['Mario',true],['rossi mario',true],['ORD-123',true],['Roma',true],['TS-01',true],['Blu',true],['sconosciuto',false]])test('ricerca '+q,()=>assert.equal(ctx.match('ORD-123',order,q),expected));
+test('1500 ordini con URL immagine',()=>{const orders=Array.from({length:1500},(_,i)=>({buyerName:'Cliente '+i,lines:[{sku:'SKU-'+i,image:'https://example.test/'+i+'.jpg'}]}));assert.equal(orders.filter((o,i)=>ctx.match('ORD-'+i,o,'cliente 1499')).length,1)});
+test('quantità manuali limitate',()=>{assert.match(html,/l\.done<l\.qty/);assert.match(html,/data-plus/);assert.match(html,/data-undo/)});
+test('quantità condivise con server',()=>{assert.match(sync,/state\.orders\[id\]\.owner!==device/);assert.match(sync,/remote\('scan',\{id,code:l\.sku\}\)/);assert.match(sync,/remote\('undo'/)});
+test('riuso buffer camera',()=>{assert.match(activity,/System\.arraycopy\(data,0,frameLuma/);assert.match(activity,/rotatedLuma==null/)});
+test('guida orizzontale e orientamento salvato',()=>assert.match(activity,/horizontal_302",true/));
+test('licenza vera obbligatoria',()=>{assert.match(main,/license!=null&&license\.usable\(\)/);assert.match(main,/new LicenseGate/);assert.match(main,/license\.start\(\)/)});
+test('aggiornamenti ufficiali',()=>{assert.match(main,/CURRENT="3\.0\.4"/);assert.match(main,/releases\/latest/)});
+test('tastiera chiusa tornando indietro',()=>assert.match(nav,/hideKeyboard/));
+test('dettaglio senza alert browser',()=>assert.doesNotMatch(widget,/window\.alert\(/));
+test('widget evita aggiornamenti invariati',()=>assert.match(widget,/\[open,done\]\.join/));
