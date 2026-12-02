@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private final AtomicBoolean checking = new AtomicBoolean(false);
     private static final String REPO="carlorelli97/CarCode-Scanner-Updates";
-    private static final String CURRENT="2.8";
+    private static final String CURRENT="3.0";
     static java.lang.ref.WeakReference<MainActivity> scannerHost=new java.lang.ref.WeakReference<>(null);
     void continuousCode(String code){if(licensed()&&web!=null&&!isDestroyed())web.evaluateJavascript("window.cameraLookup("+JSONObject.quote(code)+")",null);}
     void refreshWhileScanning(){if(licensed()&&web!=null&&!isDestroyed())web.evaluateJavascript("window.cameraRefresh&&window.cameraRefresh()",null);}
@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
                     byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){out.write(buf,0,n);if(out.size()>2000000)throw new Exception("Risposta troppo grande");}
                     release=new JSONObject(out.toString("UTF-8"));
                 }finally{c.disconnect();}
-                if(!manual)getPreferences(MODE_PRIVATE).edit().putLong("update_checked_at",System.currentTimeMillis()).apply();
+                getPreferences(MODE_PRIVATE).edit().putLong("update_checked_at",System.currentTimeMillis()).apply();
                 String version=release.getString("tag_name").replaceFirst("^[vV]","");
                 if(!version.matches("[0-9]+(\\.[0-9]+){1,3}")||!newer(version,CURRENT)){
                     if(manual)runOnUiThread(()->Toast.makeText(this,"CarCode Scanner è aggiornato",Toast.LENGTH_LONG).show());return;
@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
     }
     private void mediaReply(String token,String resolved,String data,String error,boolean full){runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript("window."+(full?"fullMediaResult":"productMediaResult")+"("+JSONObject.quote(token)+","+JSONObject.quote(resolved)+","+JSONObject.quote(data)+","+JSONObject.quote(error)+")",null);});}
     @Override public void onBackPressed(){if(web==null||!licensed()){super.onBackPressed();return;}web.evaluateJavascript("window.handleBack28&&window.handleBack28()",v->{if(!"true".equals(v))super.onBackPressed();});}
-    @Override protected void onResume(){super.onResume();if(license!=null)license.resume();}
+    @Override protected void onResume(){super.onResume();if(license!=null){license.resume();if(licensed())checkUpdates(false);}}
     @Override protected void onDestroy(){if(license!=null)license.destroy();mediaExecutor.shutdownNow();fullMediaExecutor.shutdownNow();super.onDestroy();}
     @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==101&&licensed()&&res==RESULT_OK&&data!=null){String code=data.getStringExtra("barcode");if(code!=null)web.evaluateJavascript("receiveScan("+JSONObject.quote(code)+")",null);}else if(req==102&&fileCallback!=null){fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res,data));fileCallback=null;}}
 }

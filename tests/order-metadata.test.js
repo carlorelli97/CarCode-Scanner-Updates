@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const c=vm.createContext({esc:x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')});
+vm.runInContext(fs.readFileSync('app/src/main/assets/order-metadata.js','utf8'),c);
+const row=o=>Object.fromEntries(c.orderMetadataRows(o));
+assert.equal(row({date:'closure',receivedAt:'sync'})['Data acquisto'],'');
+assert.equal(row({orderDate:'2026-12-01'})['Data acquisto'],'2026-12-01');
+assert.equal(row({buyer:{firstName:'A',lastName:'B'}}).Acquirente,'A B');
+assert.equal(row({address:{name:'Dest'}}).Destinatario,'Dest');
+assert.equal(row({shipping:{method:'Express'}}).Spedizione,'Express');
+assert.equal(row({trackingNumber:'ABC123'}).Tracking,'ABC123');
+assert.equal(row({address:{address1:'Via Roma',postalCode:'00100',city:'Roma'}}).Indirizzo,'Via Roma 00100 Roma');
+assert.equal(row({address:{name:'Dest'}}).Acquirente,'');
+assert.ok(c.orderMetadataMarkup({buyerName:'<script>'}).includes('&lt;script&gt;'));
+assert.ok(c.orderMetadataMarkup({}).includes('Non disponibile'));
+console.log('10 test metadati ordine superati');
