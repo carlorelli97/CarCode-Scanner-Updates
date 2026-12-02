@@ -24,9 +24,12 @@ return {products,norm,fresh,status,find,product,lookup,start,scan,manualAdd,undo
 (function app(M){
 const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const key="carcode-demo-301";let s;try{s=JSON.parse(localStorage.getItem(key))||M.fresh()}catch{s=M.fresh()}let view="scan",filter="all",query="",detail="",results=null,picked=new Set(),mode="lookup",inventorySku="",basketOrder="";
-const save=()=>localStorage.setItem(key,JSON.stringify(s));
+let savedSnapshot=null, lastWidgetCounts="";
+const save=()=>{const snapshot=JSON.stringify(s);if(snapshot!==savedSnapshot){localStorage.setItem(key,snapshot);savedSnapshot=snapshot;}};
+function updateWidget(){const done=s.orders.filter(o=>["Preparato","Spedito"].includes(M.status(o))).length,open=s.orders.length-done,counts=open+"|"+done;if(counts!==lastWidgetCounts){lastWidgetCounts=counts;window.CarCodeNative?.widgetStatus(open,done,Date.now());}}
 const fmt=v=>v?new Date(v).toLocaleString("it-IT"):"—";
-const pFor=sku=>M.products.find(p=>p.sku===sku);
+const productBySku=new Map(M.products.map(p=>[p.sku,p]));
+const pFor=sku=>productBySku.get(sku);
 function badge(o){let st=M.status(o);return '<span class="badge '+({"Da preparare":"red","In preparazione":"amber","Preparato":"green","Sospeso":"amber","Spedito":"green"}[st])+'">'+st+'</span>'}
 function picture(p){let shape=p.kind==="sock"?'<path d="M43 18h29v46l-23 24H26V71l17-15Z"/>':p.kind==="brief"?'<path d="M20 35h80L86 72 67 90H53L34 72Z"/>':'<path d="M44 19 25 26 10 49 33 63 38 52v54h44V52l5 11 23-14-15-23-19-7q-16 16-32 0Z"/>';return '<svg viewBox="0 0 120 120" style="background:#e1e6ee"><g fill="'+p.color+'" stroke="#778394" stroke-width="1.5">'+shape+'</g></svg>'}
 function beep(kind,msg){$("msg").textContent=msg;$("msg").className=kind==="error"?"red":kind==="warn"?"amber":"green";if(window.CarCodeNative?.demoBeep)CarCodeNative.demoBeep(kind,s.volume);window.CarCodeNative?.cameraFeedback(msg)}
@@ -37,9 +40,11 @@ function line(o,l,work){let p=pFor(l.sku),remaining=l.qty-l.done,editable=!o.shi
 
 const filters=[["all","Tutti"],["Da preparare","Da preparare"],["In preparazione","In preparazione"],["Preparato","Preparato"],["Sospeso","Sospeso"],["Spedito","Spedito"],["prime","PRIME"],["double","Doppi ordini"]];
 const searchNorm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim();
-function matchOrder(o,q){let target=searchNorm([o.id,o.buyer,o.city,...o.lines.map(l=>l.sku)].join(" "));return searchNorm(q).split(/\s+/).every(t=>target.includes(t))}
+const orderSearchCache=new WeakMap();
+function matchOrder(o,q){let target=orderSearchCache.get(o);if(target===undefined){target=searchNorm([o.id,o.buyer,o.city,...o.lines.map(l=>l.sku)].join(" "));orderSearchCache.set(o,target)}return searchNorm(q).split(/\s+/).every(t=>target.includes(t))}
 function orderList(){let os=s.orders.filter(o=>(filter==="all"||filter==="prime"&&o.prime||filter==="double"&&o.double||M.status(o)===filter)&&matchOrder(o,query)).sort((a,b)=>Number(b.prime)-Number(a.prime)||a.deadline.localeCompare(b.deadline));return '<small>'+os.length+' ordini trovati</small>'+ (os.length?os.map(o=>card(o)).join(""):'<article>Nessun ordine trovato.<br><small>Controlla il nome, il numero o il filtro selezionato.</small></article>')}
-function updateOrderList(){let el=$("orderList");if(el)el.innerHTML=orderList()}
+let searchFrame=0;
+function updateOrderList(){if(searchFrame)cancelAnimationFrame(searchFrame);searchFrame=requestAnimationFrame(()=>{searchFrame=0;let el=$("orderList");if(el&&view==="orders"&&!detail)el.innerHTML=orderList()})}
 function modal(title,message,fields=[],choices=[["cancel","Annulla"],["ok","Conferma"]]){
  const d=$("ccDialog"),body=$("ccDialogBody"),actions=$("ccDialogActions");if(d.open)return Promise.resolve(null);
  $("ccDialogTitle").textContent=title; $("ccDialogMessage").textContent=message;
@@ -63,7 +68,7 @@ else if(view==="batch"){main.innerHTML='<h2>Prelievo multiplo</h2><p>Seleziona p
 else if(view==="pack"){main.innerHTML='<h2>CarCode Pack · simulazione</h2><p>Nessuna stampa o spedizione reale.</p>'+s.orders.filter(o=>["Preparato","Spedito"].includes(M.status(o))).map(o=>'<article>'+badge(o)+'<h3>'+o.id+'</h3><p>Cestino: '+esc(o.basket||"Non assegnato")+'</p>'+button("ship",o.printed?"Etichetta già stampata":"Simula stampa e spedizione",o.id,o.printed?"disabled":"")+'</article>').join("")}
 else if(view==="history"){let done=s.orders.filter(o=>o.preparedAt);main.innerHTML='<h2>Statistiche e storico</h2><div class="grid"><article><strong>'+done.length+'</strong> Ordini preparati</article><article><strong>'+s.orders.reduce((a,o)=>a+o.lines.reduce((n,l)=>n+l.done,0),0)+'</strong> Pezzi prelevati</article></div>'+s.events.slice().reverse().map(e=>'<article><b>'+esc(e.type)+'</b> · '+esc(e.id||e.sku||"")+'<br><small>'+fmt(e.at)+'</small></article>').join("")}
 else if(view==="settings"){main.innerHTML='<h2>Impostazioni DEMO</h2><p>Windows e Pack simulati. Nessuna connessione, OTP o dati reali.</p><label>Volume avvisi: '+s.volume+'% <input id="volume" type="range" min="10" max="100" value="'+s.volume+'"></label>'+button("sound","Prova avviso")+'<h3>Codici di prova</h3>'+M.products.map(p=>'<article><b>'+esc(p.variant)+'</b><br>'+p.sku+'<br>'+p.ean+'</article>').join("")+'<h3>Richieste variante (Windows simulato)</h3>'+s.requests.map((r,i)=>'<article>'+esc(r.sku)+' · '+esc(r.variant)+' · '+esc(r.ean)+' · '+(r.approved?"Accettata":"In attesa")+(r.approved?"":button("approve","Accetta in Windows DEMO",String(i)))+'</article>').join("")+button("unlock","Simula rilascio ordine altro palmare")+button("reset","Ripristina ordini fittizi")}
-save();window.CarCodeNative?.widgetStatus(s.orders.filter(o=>!["Preparato","Spedito"].includes(M.status(o))).length,s.orders.filter(o=>["Preparato","Spedito"].includes(M.status(o))).length,Date.now());
+save();updateWidget();
 }
 function receive(value){let code=M.norm(value);if(!code)return;let result;
 if(mode==="pick"){result=M.scan(s,code);render();beep(result.kind,result.message);if(result.kind==="complete"&&s.active.every(id=>["Preparato","Spedito"].includes(M.status(M.find(s,id)))))window.CarCodeNative?.showLookupResults();return}
