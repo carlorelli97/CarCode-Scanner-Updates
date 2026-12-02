@@ -1,0 +1,66 @@
+name: Pubblica Scanner ufficiale 3.0.4
+on:
+  push:
+    branches: [release-scanner-3.0.4]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: scanner-release-304
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/release-scanner-3.0.4'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Regressioni aziendali e nuovi controlli
+        run: |
+          set -euo pipefail
+          grep -F "applicationId 'it.carcode.scanner'" app/build.gradle
+          grep -F "versionName '3.0.4'" app/build.gradle
+          bash tests/run.sh
+          node --test tests/scanner-304.test.cjs
+          gradle --no-daemon testDebugUnitTest assembleRelease
+      - name: Firma originale e verifica aggiornamento
+        env:
+          CARCODE_P12_BASE64: ${{ secrets.CARCODE_P12_BASE64 }}
+          CARCODE_P12_PASSWORD: ${{ secrets.CARCODE_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          test -n "$CARCODE_P12_BASE64"
+          test -n "$CARCODE_P12_PASSWORD"
+          umask 077
+          printf '%s' "$CARCODE_P12_BASE64" | base64 -d > "$RUNNER_TEMP/carcode.p12"
+          zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/carcode.p12" --ks-type PKCS12 --ks-key-alias carcode-scanner --ks-pass env:CARCODE_P12_PASSWORD --key-pass env:CARCODE_P12_PASSWORD --out CarCode-Scanner-3.0.4.apk "$RUNNER_TEMP/aligned.apk"
+          apksigner verify --verbose --print-certs CarCode-Scanner-3.0.4.apk > "$RUNNER_TEMP/signature.txt"
+          grep -Fi 'certificate SHA-256 digest: 4339103765e53fed9e4d3a16694439f318fdcbc4a85b4f1ef74185f8e480c1d2' "$RUNNER_TEMP/signature.txt"
+          aapt dump badging CarCode-Scanner-3.0.4.apk > "$RUNNER_TEMP/package.txt"
+          grep -F "package: name='it.carcode.scanner' versionCode='22' versionName='3.0.4'" "$RUNNER_TEMP/package.txt"
+          aapt dump permissions CarCode-Scanner-3.0.4.apk | grep -F 'android.permission.INTERNET'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarCode-Scanner-3.0.4
+          path: CarCode-Scanner-3.0.4.apk
+          if-no-files-found: error
+      - name: Pubblica release ufficiale
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v3.0.4 CarCode-Scanner-3.0.4.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CarCode Scanner 3.0.4" --notes "Aggiornamento aziendale: guida orizzontale, riuso buffer fotocamera, ricerca per nome e numero, quantità manuali con validazione del server e navigazione migliorata. Mantiene il pacchetto Android e la firma della 3.0. Non contiene dati demo. Compatibilità operativa con il server da verificare sul palmare aziendale." --latest
+      - name: Elimina chiave temporanea
+        if: always()
+        run: rm -f "$RUNNER_TEMP/carcode.p12"
