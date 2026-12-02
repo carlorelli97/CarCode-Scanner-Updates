@@ -1,0 +1,42 @@
+name: Compila Scanner 3.0 DEMO offline
+on:
+  push:
+    branches: [demo-scanner-3.0-offline]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  demo:
+    if: github.ref == 'refs/heads/demo-scanner-3.0-offline'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Controlla script demo
+        run: node --check app/src/main/assets/demo-offline.js
+      - name: Compila APK demo separato
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verifica APK e isolamento
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/debug/app-debug.apk CarCode-Scanner-3.0-DEMO.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose CarCode-Scanner-3.0-DEMO.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0-DEMO.apk | grep "package: name='it.carcode.scanner.demo'"
+          if "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions CarCode-Scanner-3.0-DEMO.apk | grep -q 'android.permission.INTERNET'; then
+            echo "Permesso internet non consentito in demo"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarCode-Scanner-3.0-DEMO
+          path: CarCode-Scanner-3.0-DEMO.apk
+          if-no-files-found: error
