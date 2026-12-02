@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MainActivity extends Activity {
     private WebView web;
     private LicenseGate license;
-    boolean licensed(){return license!=null&&license.usable();}
+    boolean licensed(){return getPackageName().equals("it.carcode.scanner.demo");}
     void licenseVisible(boolean active){if(web!=null)web.setVisibility(active?android.view.View.VISIBLE:android.view.View.INVISIBLE);if(active)dispatchWidget();}
     void startLicensedWeb(){web.loadUrl("file:///android_asset/index.html");checkUpdates(false);}
     private ProductMedia media;
@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);readWidgetIntent(i);}
     private static final long UPDATE_DAY_MS=24L*60L*60L*1000L;
     private void checkUpdates(boolean manual){
-        if(getPackageName().endsWith(".collaudo")){if(manual)Toast.makeText(this,"Build di collaudo: aggiornamenti disattivati",Toast.LENGTH_LONG).show();return;}
+        if(getPackageName().endsWith(".collaudo")||getPackageName().endsWith(".demo")){if(manual)Toast.makeText(this,"Build di collaudo: aggiornamenti disattivati",Toast.LENGTH_LONG).show();return;}
         if(!manual&&System.currentTimeMillis()-getPreferences(MODE_PRIVATE).getLong("update_checked_at",0)<UPDATE_DAY_MS)return;
         if(!checking.compareAndSet(false,true))return;
         new Thread(()->{
@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE); web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(true);
         web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !r.getUrl().toString().startsWith("file:///android_asset/");}});
         web.addJavascriptInterface(new Object(){ @JavascriptInterface public void scan(){runOnUiThread(()->{if(!licensed())return;scannerHost=new java.lang.ref.WeakReference<>(MainActivity.this);web.evaluateJavascript("true",v->startActivityForResult(new Intent(MainActivity.this,ScannerActivity.class).putExtra("continuous","true".equals(v)),101));});}
-        @JavascriptInterface public void openProduct(String url){if(ProductMedia.valid(url,false))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
+        @JavascriptInterface public void openProduct(String url){if(!getPackageName().endsWith(".demo")&&ProductMedia.valid(url,false))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
         @JavascriptInterface public void loadMedia(String token,String link,String image){queueMedia(token,link,image,false);}
         @JavascriptInterface public void loadFullMedia(String token,String link,String image){queueMedia(token,link,image,true);}
         @JavascriptInterface public void showLookupResults(){runOnUiThread(()->ScannerActivity.showResults());}
@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
             final String response=result;runOnUiThread(()->web.evaluateJavascript("syncResult("+JSONObject.quote(response)+")",null));
         }).start();}},"CarCodeNative");
         web.setWebChromeClient(new WebChromeClient(){ @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> callback,FileChooserParams params){ if(fileCallback!=null) fileCallback.onReceiveValue(null); fileCallback=callback; try{startActivityForResult(params.createIntent(),102);return true;}catch(Exception e){fileCallback=null;callback.onReceiveValue(null);return true;} }});
-        license=new LicenseGate(this,root,CURRENT);license.start();
+        web.loadUrl("file:///android_asset/index.html");
     }
     private void queueMedia(String token,String link,String image,boolean full){
         if(token==null||!token.matches("[0-9]{1,16}"))return;
