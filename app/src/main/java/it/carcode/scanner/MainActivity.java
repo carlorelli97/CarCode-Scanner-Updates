@@ -16,10 +16,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MainActivity extends Activity {
     private WebView web;
     private android.media.ToneGenerator demoTone;
+    private int demoToneVolume=-1;
     private void demoSound(String kind,int volume){
         runOnUiThread(()->{try{
-            if(demoTone!=null)demoTone.release();
-            demoTone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,Math.max(0,Math.min(100,volume)));
+            int level=Math.max(0,Math.min(100,volume));
+            if(demoTone==null||demoToneVolume!=level){if(demoTone!=null)demoTone.release();demoTone=null;demoTone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,level);demoToneVolume=level;}
             int tone="error".equals(kind)?android.media.ToneGenerator.TONE_PROP_NACK:"complete".equals(kind)?android.media.ToneGenerator.TONE_PROP_ACK:"warn".equals(kind)?android.media.ToneGenerator.TONE_PROP_BEEP2:android.media.ToneGenerator.TONE_PROP_BEEP;
             demoTone.startTone(tone,"error".equals(kind)?500:220);
             if("error".equals(kind)){android.os.Vibrator v=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null)v.vibrate(250);}
@@ -35,7 +36,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private final AtomicBoolean checking = new AtomicBoolean(false);
     private static final String REPO="carlorelli97/CarCode-Scanner-Updates";
-    private static final String CURRENT="3.0.3";
+    private static final String CURRENT="3.0.4";
     static java.lang.ref.WeakReference<MainActivity> scannerHost=new java.lang.ref.WeakReference<>(null);
     void continuousCode(String code){if(licensed()&&web!=null&&!isDestroyed())web.evaluateJavascript("window.cameraLookup("+JSONObject.quote(code)+")",null);}
     void refreshWhileScanning(){if(licensed()&&web!=null&&!isDestroyed())web.evaluateJavascript("window.cameraRefresh&&window.cameraRefresh()",null);}
@@ -99,7 +100,7 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE); web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(true);
         web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !r.getUrl().toString().startsWith("file:///android_asset/");}});
-        web.addJavascriptInterface(new Object(){ @JavascriptInterface public void scan(){runOnUiThread(()->{if(!licensed())return;scannerHost=new java.lang.ref.WeakReference<>(MainActivity.this);web.evaluateJavascript("true",v->startActivityForResult(new Intent(MainActivity.this,ScannerActivity.class).putExtra("continuous","true".equals(v)),101));});}
+        web.addJavascriptInterface(new Object(){ @JavascriptInterface public void scan(){runOnUiThread(()->{if(!licensed())return;scannerHost=new java.lang.ref.WeakReference<>(MainActivity.this);startActivityForResult(new Intent(MainActivity.this,ScannerActivity.class).putExtra("continuous",true),101);});}
         @JavascriptInterface public void hideKeyboard(){runOnUiThread(()->{try{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}catch(Exception ignored){}});}
         @JavascriptInterface public void demoBeep(String kind,int volume){demoSound(kind,volume);}
         @JavascriptInterface public void openProduct(String url){if(!getPackageName().endsWith(".demo")&&ProductMedia.valid(url,false))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
