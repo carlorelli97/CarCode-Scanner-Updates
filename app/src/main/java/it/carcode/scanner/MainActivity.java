@@ -15,6 +15,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private android.media.ToneGenerator demoTone;
+    private void demoSound(String kind,int volume){
+        runOnUiThread(()->{try{
+            if(demoTone!=null)demoTone.release();
+            demoTone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,Math.max(0,Math.min(100,volume)));
+            int tone="error".equals(kind)?android.media.ToneGenerator.TONE_PROP_NACK:"complete".equals(kind)?android.media.ToneGenerator.TONE_PROP_ACK:"warn".equals(kind)?android.media.ToneGenerator.TONE_PROP_BEEP2:android.media.ToneGenerator.TONE_PROP_BEEP;
+            demoTone.startTone(tone,"error".equals(kind)?500:220);
+            if("error".equals(kind)){android.os.Vibrator v=(android.os.Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null)v.vibrate(250);}
+        }catch(Exception ignored){}});
+    }
     private LicenseGate license;
     boolean licensed(){return getPackageName().equals("it.carcode.scanner.demo");}
     void licenseVisible(boolean active){if(web!=null)web.setVisibility(active?android.view.View.VISIBLE:android.view.View.INVISIBLE);if(active)dispatchWidget();}
@@ -90,6 +100,7 @@ public class MainActivity extends Activity {
         web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE); web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(true);
         web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !r.getUrl().toString().startsWith("file:///android_asset/");}});
         web.addJavascriptInterface(new Object(){ @JavascriptInterface public void scan(){runOnUiThread(()->{if(!licensed())return;scannerHost=new java.lang.ref.WeakReference<>(MainActivity.this);web.evaluateJavascript("true",v->startActivityForResult(new Intent(MainActivity.this,ScannerActivity.class).putExtra("continuous","true".equals(v)),101));});}
+        @JavascriptInterface public void demoBeep(String kind,int volume){demoSound(kind,volume);}
         @JavascriptInterface public void openProduct(String url){if(!getPackageName().endsWith(".demo")&&ProductMedia.valid(url,false))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
         @JavascriptInterface public void loadMedia(String token,String link,String image){queueMedia(token,link,image,false);}
         @JavascriptInterface public void loadFullMedia(String token,String link,String image){queueMedia(token,link,image,true);}
@@ -119,6 +130,6 @@ public class MainActivity extends Activity {
     private void mediaReply(String token,String resolved,String data,String error,boolean full){runOnUiThread(()->{if(web!=null&&!isDestroyed())web.evaluateJavascript("window."+(full?"fullMediaResult":"productMediaResult")+"("+JSONObject.quote(token)+","+JSONObject.quote(resolved)+","+JSONObject.quote(data)+","+JSONObject.quote(error)+")",null);});}
     @Override public void onBackPressed(){if(web==null||!licensed()){super.onBackPressed();return;}web.evaluateJavascript("window.handleBack28&&window.handleBack28()",v->{if(!"true".equals(v))super.onBackPressed();});}
     @Override protected void onResume(){super.onResume();if(license!=null){license.resume();if(licensed())checkUpdates(false);}}
-    @Override protected void onDestroy(){if(license!=null)license.destroy();mediaExecutor.shutdownNow();fullMediaExecutor.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){if(license!=null)license.destroy();if(demoTone!=null)demoTone.release();mediaExecutor.shutdownNow();fullMediaExecutor.shutdownNow();super.onDestroy();}
     @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==101&&licensed()&&res==RESULT_OK&&data!=null){String code=data.getStringExtra("barcode");if(code!=null)web.evaluateJavascript("receiveScan("+JSONObject.quote(code)+")",null);}else if(req==102&&fileCallback!=null){fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res,data));fileCallback=null;}}
 }
