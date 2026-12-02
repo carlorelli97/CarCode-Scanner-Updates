@@ -48,8 +48,8 @@ function drawLookup(){
  });
 }
 render=function(){lookupRenderBase();if(visibleTab('scan'))drawLookup();};
-$('lookupMode').onclick=()=>{packing=false;render();$('code').focus();};
-$('packMode').onclick=()=>{packing=true;render();$('code').focus();};
+$('lookupMode').onclick=()=>{packing=false;render();document.activeElement?.blur();window.CarCodeNative?.hideKeyboard();};
+$('packMode').onclick=()=>{packing=true;render();document.activeElement?.blur();window.CarCodeNative?.hideKeyboard();};
 const chooseOrder=selectOrder;
 selectOrder=async function(id){await chooseOrder(id);if(state.current===id){packing=true;render();}};
 receiveScan=async function(value){
