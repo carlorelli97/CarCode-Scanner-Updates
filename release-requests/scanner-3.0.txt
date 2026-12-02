@@ -1,0 +1,2 @@
+Pubblicazione ufficiale richiesta per CarCode Scanner 3.0.
+Compilazione, regressioni e verifica della firma obbligatorie.
