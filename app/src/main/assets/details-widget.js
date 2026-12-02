@@ -18,9 +18,9 @@ function drawDetails(){
  detailPanel.innerHTML='<button id="backOrderList" class="wide">‹ Torna agli ordini</button><h2 style="margin-top:18px">'+(group.length>1?'Doppio ordine · '+group.length+' ordini':'Dettagli ordine')+'</h2>'+ (group.length?group.map(detailCard).join(''):'<p>Ordine non più disponibile.</p>');
  attachProductMedia();
  $('backOrderList').onclick=()=>{detailId=null;render();};
- detailPanel.querySelectorAll('[data-detail-pack]').forEach(b=>b.onclick=async()=>{const id=b.dataset.detailPack;if(state.current&&state.current!==id){window.alert('Rilascia prima l’ordine già in preparazione nella schermata Scanner.');return;}await selectOrder(id);if(state.current===id){detailId=null;packing=true;tab('scan');}});
+ detailPanel.querySelectorAll('[data-detail-pack]').forEach(b=>b.onclick=async()=>{const id=b.dataset.detailPack;if(state.current&&state.current!==id){notify('Rilascia prima l’ordine già in preparazione nella schermata Scanner.');const warning=document.createElement('p');warning.className='bad';warning.textContent='Rilascia prima l’ordine già in preparazione.';b.after(warning);return;}await selectOrder(id);if(state.current===id){detailId=null;packing=true;tab('scan');}});
 }
-function publishWidget(){if(!window.CarCodeNative?.widgetStatus)return;const open=Object.keys(state.orders).length,done=state.history.length;const sig=[open,done,widgetStamp].join(':');if(sig===widgetSignature)return;widgetSignature=sig;CarCodeNative.widgetStatus(open,done,widgetStamp);}
+function publishWidget(){if(!window.CarCodeNative?.widgetStatus)return;const open=Object.keys(state.orders).length,done=state.history.length;const sig=[open,done].join(':');if(sig===widgetSignature)return;widgetSignature=sig;CarCodeNative.widgetStatus(open,done,widgetStamp);}
 const detailApply=applyRemote;
 applyRemote=function(x){widgetStamp=Date.now();try{localStorage.setItem('carcode-widget-stamp',String(widgetStamp))}catch{}detailApply(x);publishWidget();};
 render=function(){detailBase();drawDetails();publishWidget();};
