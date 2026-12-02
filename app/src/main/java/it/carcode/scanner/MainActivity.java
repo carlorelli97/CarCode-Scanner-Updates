@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private final AtomicBoolean checking = new AtomicBoolean(false);
     private static final String REPO="carlorelli97/CarCode-Scanner-Updates";
-    private static final String CURRENT="3.0";
+    private static final String CURRENT="3.0.2";
     static java.lang.ref.WeakReference<MainActivity> scannerHost=new java.lang.ref.WeakReference<>(null);
     void continuousCode(String code){if(licensed()&&web!=null&&!isDestroyed())web.evaluateJavascript("window.cameraLookup("+JSONObject.quote(code)+")",null);}
     void refreshWhileScanning(){if(licensed()&&web!=null&&!isDestroyed())web.evaluateJavascript("window.cameraRefresh&&window.cameraRefresh()",null);}
@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
         web.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE); web.getSettings().setAllowFileAccess(false); web.getSettings().setAllowContentAccess(true);
         web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !r.getUrl().toString().startsWith("file:///android_asset/");}});
         web.addJavascriptInterface(new Object(){ @JavascriptInterface public void scan(){runOnUiThread(()->{if(!licensed())return;scannerHost=new java.lang.ref.WeakReference<>(MainActivity.this);web.evaluateJavascript("true",v->startActivityForResult(new Intent(MainActivity.this,ScannerActivity.class).putExtra("continuous","true".equals(v)),101));});}
+        @JavascriptInterface public void hideKeyboard(){runOnUiThread(()->{try{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(),0);}catch(Exception ignored){}});}
         @JavascriptInterface public void demoBeep(String kind,int volume){demoSound(kind,volume);}
         @JavascriptInterface public void openProduct(String url){if(!getPackageName().endsWith(".demo")&&ProductMedia.valid(url,false))runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});}
         @JavascriptInterface public void loadMedia(String token,String link,String image){queueMedia(token,link,image,false);}
@@ -119,7 +120,7 @@ public class MainActivity extends Activity {
             }catch(Exception ex){result="{\"ok\":false,\"error\":"+JSONObject.quote(ex.getMessage())+"}";}
             final String response=result;runOnUiThread(()->web.evaluateJavascript("syncResult("+JSONObject.quote(response)+")",null));
         }).start();}},"CarCodeNative");
-        web.setWebChromeClient(new WebChromeClient(){ @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> callback,FileChooserParams params){ if(fileCallback!=null) fileCallback.onReceiveValue(null); fileCallback=callback; try{startActivityForResult(params.createIntent(),102);return true;}catch(Exception e){fileCallback=null;callback.onReceiveValue(null);return true;} }});
+        web.setWebChromeClient(new WebChromeClient(){ @Override public boolean onJsAlert(WebView v,String url,String message,JsResult result){result.confirm();return true;} @Override public boolean onJsConfirm(WebView v,String url,String message,JsResult result){result.cancel();return true;} @Override public boolean onJsPrompt(WebView v,String url,String message,String defaultValue,JsPromptResult result){result.cancel();return true;}  @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> callback,FileChooserParams params){ if(fileCallback!=null) fileCallback.onReceiveValue(null); fileCallback=callback; try{startActivityForResult(params.createIntent(),102);return true;}catch(Exception e){fileCallback=null;callback.onReceiveValue(null);return true;} }});
         web.loadUrl("file:///android_asset/index.html");
     }
     private void queueMedia(String token,String link,String image,boolean full){

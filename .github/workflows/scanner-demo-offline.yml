@@ -1,4 +1,4 @@
-name: Compila Scanner 3.0.1 DEMO offline
+name: Compila Scanner 3.0.2 DEMO offline
 on:
   push:
     branches: [demo-scanner-3.0-offline]
@@ -22,22 +22,24 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Controlla script demo
-        run: node --check app/src/main/assets/demo-offline.js
+        run: |
+          node --check app/src/main/assets/demo-offline.js
+          node --test tests/demo-ui-302.test.cjs
       - name: Compila APK demo separato
         run: gradle --no-daemon :app:assembleDebug
       - name: Verifica APK e isolamento
         run: |
           set -euo pipefail
-          cp app/build/outputs/apk/debug/app-debug.apk CarCode-Scanner-3.0.1-DEMO.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose CarCode-Scanner-3.0.1-DEMO.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0.1-DEMO.apk | grep "package: name='it.carcode.scanner.demo'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0.1-DEMO.apk | grep "versionName='3.0.1-demo'"
-          if "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions CarCode-Scanner-3.0.1-DEMO.apk | grep -q 'android.permission.INTERNET'; then
+          cp app/build/outputs/apk/debug/app-debug.apk CarCode-Scanner-3.0.2-DEMO.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose CarCode-Scanner-3.0.2-DEMO.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0.2-DEMO.apk | grep "package: name='it.carcode.scanner.demo'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0.2-DEMO.apk | grep "versionName='3.0.2-demo'"
+          if "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions CarCode-Scanner-3.0.2-DEMO.apk | grep -q 'android.permission.INTERNET'; then
             echo "Permesso internet non consentito in demo"
             exit 1
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: CarCode-Scanner-3.0.1-DEMO
-          path: CarCode-Scanner-3.0.1-DEMO.apk
+          name: CarCode-Scanner-3.0.2-DEMO
+          path: CarCode-Scanner-3.0.2-DEMO.apk
           if-no-files-found: error
