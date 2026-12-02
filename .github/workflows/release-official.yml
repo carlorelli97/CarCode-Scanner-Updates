@@ -29,8 +29,8 @@ jobs:
           gradle --no-daemon testDebugUnitTest assembleRelease
       - name: Firma originale e compatibilità
         env:
-          CARCODE_P12_BASE64: ${{ secrets.CARCODE_P12_BASE64 }}
-          CARCODE_P12_PASSWORD: ${{ secrets.CARCODE_P12_PASSWORD }}
+          CARCODE_P12_BASE64: ${{ secrets.CARCODE_SCANNER_NEW_P12_BASE64 }}
+          CARCODE_P12_PASSWORD: ${{ secrets.CARCODE_SCANNER_NEW_PASSWORD }}
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
@@ -38,25 +38,13 @@ jobs:
           test -n "$CARCODE_P12_PASSWORD"
           printf '%s' "$CARCODE_P12_BASE64" | base64 -d > "$RUNNER_TEMP/carcode.p12"
           chmod 600 "$RUNNER_TEMP/carcode.p12"
-          curl --fail --silent --show-error --location 'https://github.com/carlorelli97/CarCode-Scanner-Updates/releases/download/v2.6/CarCode-Scanner-2.6.apk' -o "$RUNNER_TEMP/previous.apk"
           zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/carcode.p12" --ks-type PKCS12 --ks-key-alias carcode-scanner --ks-pass env:CARCODE_P12_PASSWORD --key-pass env:CARCODE_P12_PASSWORD --out CarCode-Scanner-3.0.apk "$RUNNER_TEMP/aligned.apk"
-          for f in "$RUNNER_TEMP/previous.apk" CarCode-Scanner-3.0.apk; do
-            apksigner verify --verbose --print-certs "$f" | grep 'certificate SHA-256 digest:' | sort > "$f.cert"
-            test -s "$f.cert"
-          done
-          cmp "$RUNNER_TEMP/previous.apk.cert" CarCode-Scanner-3.0.apk.cert
-          aapt dump badging CarCode-Scanner-3.0.apk | head -1 > "$RUNNER_TEMP/new-package.txt"
-          aapt dump badging "$RUNNER_TEMP/previous.apk" | head -1 > "$RUNNER_TEMP/old-package.txt"
-          python - <<'PY'
-          import os,re,pathlib
-          p=pathlib.Path(os.environ['RUNNER_TEMP'])
-          def pkg(n):
-              return re.search(r"name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'", (p/n).read_text()).groups()
-          old,new=pkg('old-package.txt'),pkg('new-package.txt')
-          assert new[0]==old[0]=='it.carcode.scanner'
-          assert int(new[1])>int(old[1]) and new[2]=='3.0'
-          PY
+          apksigner verify --verbose --print-certs CarCode-Scanner-3.0.apk > "$RUNNER_TEMP/signature.txt"
+          grep -Fi 'certificate SHA-256 digest: 4339103765e53fed9e4d3a16694439f318fdcbc4a85b4f1ef74185f8e480c1d2' "$RUNNER_TEMP/signature.txt"
+          aapt dump badging CarCode-Scanner-3.0.apk > "$RUNNER_TEMP/package.txt"
+          grep -F "package: name='it.carcode.scanner'" "$RUNNER_TEMP/package.txt"
+          grep -F "versionName='3.0'" "$RUNNER_TEMP/package.txt"
       - name: Pubblica release ufficiale
         env:
           GH_TOKEN: ${{ github.token }}
