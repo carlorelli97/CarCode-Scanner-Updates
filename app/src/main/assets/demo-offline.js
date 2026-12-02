@@ -1,54 +1,71 @@
-/* Offline demo only. All records and connection indicators are fictional. */
-(function(){
- const products=[
-  {sku:'DEMO-TS-BIANCO-M',title:'T-shirt girocollo cotone',variant:'Bianco / M',ean:'2000000000015',color:'#f4f5f7',kind:'shirt',location:'Cotone · A01'},
-  {sku:'DEMO-TS-NERO-L',title:'T-shirt girocollo cotone',variant:'Nero / L',ean:'2000000000022',color:'#242b36',kind:'shirt',location:'Cotone · A02'},
-  {sku:'DEMO-MAG-BLU-XL',title:'Maglia lana girocollo',variant:'Blu / XL',ean:'2000000000039',color:'#344d83',kind:'shirt',location:'Lana · B01'},
-  {sku:'DEMO-CAL-GRIGIO',title:'Calze cotone',variant:'Grigio / 40-46',ean:'2000000000046',color:'#98a0aa',kind:'sock',location:'Calze · C03'},
-  {sku:'DEMO-SLIP-NERO-5',title:'Slip uomo cotone',variant:'Nero / 5',ean:'2000000000053',color:'#30343c',kind:'brief',location:'Intimo · D02'}
- ];
- const orderSpecs=[
-  ['DEMO-1001','Mario Esempio','Milano','Standard',[[0,2],[1,1]]],
-  ['DEMO-1002','Anna Esempio','Roma','Prime',[[2,1],[3,3]]],
-  ['DEMO-1003','Luca Esempio','Napoli','Standard',[[0,1],[4,2]]],
-  ['DEMO-1004','Luca Esempio','Napoli','Standard',[[1,1]]],
-  ['DEMO-1005','Giulia Esempio','Torino','Standard',[[3,2]]],
-  ['DEMO-1006','Paolo Esempio','Palermo','Prime',[[2,2],[4,1]]]
- ];
- function seed(){
-  config=null;localStorage.removeItem('carcode-sync');
-  const now=new Date().toISOString();
-  state={catalog:{},orders:{},history:[],current:null,operator:'Operatore demo',expired:[]};
-  for(const p of products)state.catalog[p.sku]={variant:p.variant,ean:p.ean};
-  for(const [id,buyer,city,channel,items] of orderSpecs){
-   state.orders[id]={receivedAt:now,orderDate:now,buyerName:buyer,shippingMethod:'Corriere demo',shippingAddress:{name:buyer,address1:'Via Esempio 1 (fittizia)',city,country:'Italia'},prime:channel==='Prime',lines:items.map(([i,qty],j)=>{const p=products[i];return {...p,qty,done:0,prime:channel==='Prime',alerts:id==='DEMO-1003'&&j===0?'DOPPIO ORDINE [DEMO-1004]':id==='DEMO-1004'&&j===0?'DOPPIO ORDINE [DEMO-1003]':channel==='Prime'?'PRIME':''};})};
-  }
-  $('operator').value=state.operator;operatorText();setup.open=false;save();localStorage.setItem('carcode-demo-seeded','1');
-  detailId=null;lookupCode='';packing=true;autoPack25=true;orderFilter25='all';tab('scan');
- }
- // Draw local product illustrations; no network or external product link.
- productMediaMarkup=function(l,id){
-  const p=products.find(x=>x.sku===l.sku);if(!p)return '<div class="muted">Foto demo non disponibile</div>';
-  const shape=p.kind==='sock'?'<path d="M43 18h29v46l-23 24H26V71l17-15Z"/>':p.kind==='brief'?'<path d="M20 35h80L86 72 67 90H53L34 72Z"/>':'<path d="M44 19 25 26 10 49 33 63 38 52v54h44V52l5 11 23-14-15-23-19-7q-16 16-32 0Z"/>';
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="10" fill="#e1e6ee"/><g fill="'+p.color+'" stroke="#778394" stroke-width="1.5">'+shape+'</g></svg>';
-  const uri='data:image/svg+xml,'+encodeURIComponent(svg);
-  return '<div class="product-media"><div class="media-photo"><img src="'+uri+'" alt="Illustrazione prodotto demo" onclick="this.style.maxHeight=this.style.maxHeight===\'none\'?\'128px\':\'none\'"></div><small>Illustrazione demo</small></div>';
- };
- const banner=document.createElement('div');banner.style.cssText='padding:10px 16px;background:#64451a;color:#fff1c6;font-size:13px;font-weight:700';banner.textContent='DEMO OFFLINE · Windows simulato · Nessun dato reale';document.querySelector('header').after(banner);
- const oldRender=render;render=function(){oldRender();statusTag.textContent='DEMO';statusTag.style.color='#ffd078';hint.hidden=true;$('dashStatus').textContent='Windows DEMO · Collegato (simulazione)';};
- refreshStatus25=function(){if($('dashStatus'))$('dashStatus').textContent='Windows DEMO · Collegato (simulazione)';};
- document.querySelector('header small').textContent='PREPARAZIONE ORDINI · 3.0 DEMO';
- syncDetails.hidden=true;const updates=$('checkUpdates').closest('details');if(updates)updates.hidden=true;
- // Hide import/real configuration; keep search, camera and packing workflow.
- for(const d of settings.querySelectorAll('details'))if(d.querySelector('#orderFile'))d.hidden=true;
- const tools=document.createElement('div');tools.className='panel';tools.innerHTML='<h2>Prova senza Windows</h2><p>Ordini e prodotti inventati. Usa la fotocamera con barcode di prova o inserisci questi codici manualmente.</p><div id="demoCodes"></div><button id="demoReset" class="wide">Ripristina i 6 ordini demo</button>';
- settings.prepend(tools);
- $('demoCodes').innerHTML='<p>Ordini: '+orderSpecs.map(o=>o[0]).join(' · ')+'</p>'+products.map(p=>'<p><b>'+esc(p.variant)+'</b><br>'+esc(p.sku)+'<br>EAN: '+esc(p.ean)+'</p>').join('');
- $('demoReset').onclick=()=>{if(confirm('Ripristinare tutti i dati fittizi?'))seed();};
- const syncDemo=()=>{render();notify('Windows demo sincronizzato (simulazione)',true);};
- $('dashSync').onclick=syncDemo;
- $('refreshSync').onclick=syncDemo;
- const renderWithSync=render;render=function(){renderWithSync();$('refreshSync').disabled=false;};
- window.cameraRefresh=()=>window.CarCodeNative?.cameraSyncStatus('Windows DEMO · Simulazione offline');
- if(!localStorage.getItem('carcode-demo-seeded'))seed();else{config=null;localStorage.removeItem('carcode-sync');render();}
+const DemoModel = (function model(){
+const products=[
+{sku:"DEMO-TS-BIANCO-M",title:"T-shirt cotone",variant:"Bianco / M",ean:"2000000000015",color:"#e6e8ed",location:"Cotone · A01",kind:"shirt"},
+{sku:"DEMO-TS-NERO-L",title:"T-shirt cotone",variant:"Nero / L",ean:"2000000000022",color:"#242b36",location:"Cotone · A02",kind:"shirt"},
+{sku:"DEMO-MAG-BLU-XL",title:"Maglia lana",variant:"Blu / XL",ean:"2000000000039",color:"#344d83",location:"Lana · B01",kind:"shirt"},
+{sku:"DEMO-CAL-GRIGIO",title:"Calze cotone",variant:"Grigio / 40-46",ean:"2000000000046",color:"#98a0aa",location:"Calze · C03",kind:"sock"},
+{sku:"DEMO-SLIP-NERO-5",title:"Slip uomo",variant:"Nero / 5",ean:"2000000000053",color:"#30343c",location:"Intimo · D02",kind:"brief"}];
+const norm=v=>String(v??"").trim().toUpperCase();
+function fresh(){let specs=[["Mario Esempio","Milano",false,[[0,2],[1,1]]],["Anna Esempio","Roma",true,[[2,1],[3,3]]],["Luca Esempio","Napoli",false,[[0,1],[4,2]]],["Luca Esempio","Napoli",false,[[1,1]]],["Giulia Esempio","Torino",false,[[3,2]]],["Paolo Esempio","Palermo",true,[[2,2],[4,1]]]];return {orders:specs.map(([buyer,city,prime,items],i)=>({id:"DEMO-"+(1001+i),buyer,city,prime,date:new Date().toISOString(),deadline:new Date(Date.now()+(prime?2:24)*3600000).toISOString(),double:i===2?"DEMO-1004":i===3?"DEMO-1003":"",owner:i===5?"Palmare demo B":"",basket:"",preparedAt:"",shippedAt:"",printed:false,lines:items.map(([p,qty])=>({sku:products[p].sku,qty,done:0,issue:""}))})),inventory:{},requests:[],operator:"Palmare demo A",volume:100,active:[],events:[]}}
+const status=o=>o.shippedAt?"Spedito":o.lines.every(l=>l.done===l.qty)?"Preparato":o.lines.some(l=>l.issue)?"Sospeso":o.owner||o.lines.some(l=>l.done>0)?"In preparazione":"Da preparare";
+const find=(s,id)=>s.orders.find(o=>o.id===norm(id));
+const product=(s,code)=>products.find(p=>p.sku===norm(code)||p.ean===norm(code)||s.requests.some(r=>r.sku===p.sku&&r.approved&&r.ean===norm(code)));
+function lookup(s,code){let o=find(s,code);if(o)return [o,...s.orders.filter(x=>x.id===o.double)];let p=product(s,code);return p?s.orders.filter(o=>o.lines.some(l=>l.sku===p.sku)):s.orders.filter(o=>o.basket&&o.basket===norm(code))}
+function start(s,ids){let os=ids.map(id=>find(s,id));if(!os.length||os.some(o=>!o||o.shippedAt||status(o)==="Preparato"||o.owner&&o.owner!==s.operator))return false;s.active=ids;os.forEach(o=>o.owner=s.operator);return true}
+function scan(s,code){let p=product(s,code);if(!p)return {kind:"error",message:"Prodotto non previsto: "+norm(code)};let active=s.active.map(id=>find(s,id)).filter(Boolean),matches=active.flatMap(o=>o.lines.filter(l=>l.sku===p.sku).map(l=>({o,l})));if(!matches.length)return {kind:"error",message:"Articolo non previsto in questo prelievo"};let next=matches.find(({o,l})=>!o.shippedAt&&!l.issue&&l.done<l.qty);if(!next)return {kind:"warn",message:matches.some(x=>x.l.issue)?"Articolo sospeso: risolvi la segnalazione":"Quantità già completata"};let {o,l}=next;l.done++;if(o.lines.every(x=>x.done===x.qty)){o.preparedAt=new Date().toISOString();s.events.push({type:"Preparato",id:o.id,at:o.preparedAt});return {kind:"complete",message:o.id+" · Ordine preparato"}}return {kind:"ok",message:o.id+" · "+p.variant+" · "+(l.done===l.qty?"Articolo preparato":"Ne mancano "+(l.qty-l.done))}}
+function undo(s,id,sku){let o=find(s,id),l=o?.lines.find(x=>x.sku===sku);if(!l||!l.done||o.shippedAt)return false;l.done--;o.preparedAt="";return true}
+function issue(s,id,sku,value){let o=find(s,id),l=o?.lines.find(x=>x.sku===sku);if(!l||o.shippedAt||l.done===l.qty)return false;l.issue=value;if(value)s.events.push({type:value,id,sku,at:new Date().toISOString()});return true}
+function basket(s,id,code){let o=find(s,id);code=norm(code);if(!o||!code||s.orders.some(x=>x.id!==id&&x.basket===code))return false;o.basket=code;return true}
+function pack(s,id){let o=find(s,id);if(!o||status(o)!=="Preparato"||o.printed)return false;o.printed=true;o.shippedAt=new Date().toISOString();s.events.push({type:"Spedito (simulato)",id,at:o.shippedAt});return true}
+return {products,norm,fresh,status,find,product,lookup,start,scan,undo,issue,basket,pack}
 })();
+(function app(M){
+const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const key="carcode-demo-301";let s;try{s=JSON.parse(localStorage.getItem(key))||M.fresh()}catch{s=M.fresh()}let view="scan",filter="all",query="",detail="",results=null,picked=new Set(),mode="lookup",inventorySku="",basketOrder="";
+const save=()=>localStorage.setItem(key,JSON.stringify(s));
+const fmt=v=>v?new Date(v).toLocaleString("it-IT"):"—";
+const pFor=sku=>M.products.find(p=>p.sku===sku);
+function badge(o){let st=M.status(o);return '<span class="badge '+({"Da preparare":"red","In preparazione":"amber","Preparato":"green","Sospeso":"amber","Spedito":"green"}[st])+'">'+st+'</span>'}
+function picture(p){let shape=p.kind==="sock"?'<path d="M43 18h29v46l-23 24H26V71l17-15Z"/>':p.kind==="brief"?'<path d="M20 35h80L86 72 67 90H53L34 72Z"/>':'<path d="M44 19 25 26 10 49 33 63 38 52v54h44V52l5 11 23-14-15-23-19-7q-16 16-32 0Z"/>';return '<svg viewBox="0 0 120 120" style="background:#e1e6ee"><g fill="'+p.color+'" stroke="#778394" stroke-width="1.5">'+shape+'</g></svg>'}
+function beep(kind,msg){$("msg").textContent=msg;$("msg").className=kind==="error"?"red":kind==="warn"?"amber":"green";if(window.CarCodeNative?.demoBeep)CarCodeNative.demoBeep(kind,s.volume);window.CarCodeNative?.cameraFeedback(msg)}
+function go(v){view=v;detail="";results=null;render();document.activeElement?.blur()}
+function button(action,label,id="",extra=""){return '<button data-action="'+action+'" data-id="'+esc(id)+'" '+extra+'>'+label+'</button>'}
+function card(o,full=false){let n=o.lines.reduce((a,l)=>a+l.done,0),total=o.lines.reduce((a,l)=>a+l.qty,0),p=pFor(o.lines[0].sku);return '<article><div class="row">'+badge(o)+(o.prime?'<b class="amber">PRIME</b>':'')+(o.double?'<b class="red">DOPPIO ORDINE</b>':'')+'</div><div class="row media">'+picture(p)+'<div><h3>'+o.id+'</h3><div>'+esc(o.buyer)+' · '+esc(o.city)+'</div><small>'+n+' / '+total+' pezzi · '+esc(o.owner||"Non assegnato")+'</small></div></div>'+(full?'<p>Acquistato: '+fmt(o.date)+'<br>Spedizione entro: '+fmt(o.deadline)+'<br>Corriere demo · Via Esempio 1, '+esc(o.city)+' (fittizio)<br>Cestino: '+esc(o.basket||"Non assegnato")+'</p>'+o.lines.map(l=>line(o,l,false)).join(""):button("detail","Apri ordine",o.id))+(full&&M.status(o)!=="Preparato"&&!o.shippedAt?button("start","Prepara questo ordine",o.id,o.owner&&o.owner!==s.operator?"disabled":""):"")+'</article>'}
+function line(o,l,work){let p=pFor(l.sku),remaining=l.qty-l.done;return '<div class="line"><div class="row media"><button class="photo" data-action="photo" data-id="'+esc(p.sku)+'">'+picture(p)+'</button><div><b>'+esc(p.title)+'</b><h3>'+esc(p.variant)+'</h3><small>'+esc(p.sku)+'<br>'+p.ean+'<br>'+esc(p.location)+'</small></div></div><div class="row"><b class="'+(remaining?"amber":"green")+'">'+(remaining?"Da aggiungere: "+remaining:"✓ Preparato")+'</b><span>'+l.done+' / '+l.qty+'</span></div><progress max="'+l.qty+'" value="'+l.done+'"></progress>'+(l.issue?'<p class="red">'+esc(l.issue)+'</p>':'')+(work?'<div class="row wrap">'+button("undo","Annulla lettura",o.id+"|"+l.sku,l.done&&!o.shippedAt?"":"disabled")+button("missing",l.issue?"Risolvi problema":"Mancante / danneggiato",o.id+"|"+l.sku,remaining?"":"disabled")+button("variant","Segnala variante",l.sku)+'</div>':"")+'</div>'}
+function render(){let main=$("content");document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("scanButton").textContent="SCANSIONA";$("context").textContent=mode==="pick"?"Preparazione attiva":mode==="inventory"?"Inventario":mode==="basket"?"Associa cestino":"Ricerca automatica · ordine / prodotto / EAN / QR";
+if(view==="scan"){
+let active=s.active.map(id=>M.find(s,id)).filter(Boolean);
+let html='<div class="grid"><button data-action="filter" data-id="Da preparare"><strong>'+s.orders.filter(o=>M.status(o)==="Da preparare").length+'</strong>Da preparare</button><button data-action="filter" data-id="In preparazione"><strong>'+s.orders.filter(o=>M.status(o)==="In preparazione").length+'</strong>In preparazione</button><button data-action="filter" data-id="Preparato"><strong>'+s.orders.filter(o=>M.status(o)==="Preparato").length+'</strong>Preparati</button><button data-action="filter" data-id="prime"><strong>'+s.orders.filter(o=>o.prime&&!o.shippedAt).length+'</strong>PRIME</button></div>';
+if(mode==="pick"&&active.length){html='<h2>Prelievo '+(active.length>1?"multiplo":"ordine")+'</h2>'+button("pause","Sospendi e riprendi più tardi")+active.map(o=>'<article>'+badge(o)+'<h3>'+o.id+' · '+esc(o.buyer)+'</h3>'+o.lines.slice().sort((a,b)=>pFor(a.sku).location.localeCompare(pFor(b.sku).location)).map(l=>line(o,l,true)).join("")+button("basket","Associa QR cestino",o.id)+'</article>').join("");if(active.every(o=>["Preparato","Spedito"].includes(M.status(o))))html+='<p class="green">Tutti gli ordini preparati. Disponibili in Pack DEMO.</p>'+button("pause","Torna alla ricerca")}
+else if(mode==="inventory"){html='<h2>Inventario rapido</h2><p>Scansiona un prodotto per contare un pezzo.</p>'+M.products.map(p=>'<article>'+esc(p.variant)+' · '+esc(p.location)+'<h3>'+Number(s.inventory[p.sku]||0)+' contati</h3>'+button("inventoryUndo","− 1",p.sku)+'</article>').join("")+button("pause","Torna alla ricerca")}
+else if(mode==="basket"){html='<h2>Associa cestino a '+esc(basketOrder)+'</h2><p>Scansiona il QR del contenitore o digita CEST-01.</p>'+button("pause","Annulla")}
+else if(results){html='<h2>Risultati · '+results.length+'</h2><p>Ricerca: nessuna quantità modificata.</p>'+results.map(o=>card(o)).join("")+(results.length?"":'<p>Nessun ordine corrispondente.</p>')+button("clear","Torna alla dashboard")}
+else {if(active.length)html+=button("resume","Riprendi preparazione");html+=button("batch","Prelievo multiplo")+button("inventory","Inventario rapido")+button("packView","Pack DEMO")}
+main.innerHTML=html;
+}else if(view==="orders"){if(detail){let o=M.find(s,detail);main.innerHTML=button("back","‹ Tutti gli ordini")+(o?card(o,true):"");}else{let os=s.orders.filter(o=>(filter==="all"||filter==="prime"&&o.prime||filter==="double"&&o.double||M.status(o)===filter)&&(!query||M.norm(o.id+" "+o.buyer+" "+o.lines.map(l=>l.sku).join(" ")).includes(M.norm(query)))).sort((a,b)=>Number(b.prime)-Number(a.prime)||a.deadline.localeCompare(b.deadline));main.innerHTML='<div class="row wrap"><select id="filter">'+[["all","Tutti"],["Da preparare","Da preparare"],["In preparazione","In preparazione"],["Preparato","Preparato"],["Sospeso","Sospeso"],["Spedito","Spedito"],["prime","PRIME"],["double","Doppi ordini"]].map(([v,t])=>'<option value="'+v+'" '+(v===filter?"selected":"")+'>'+t+'</option>').join("")+'</select><input id="query" placeholder="Cerca ordini" value="'+esc(query)+'"></div>'+os.map(o=>card(o)).join("")}}
+else if(view==="batch"){main.innerHTML='<h2>Prelievo multiplo</h2><p>Seleziona più ordini; i pezzi dello stesso SKU sono attribuiti automaticamente a un ordine per volta. Segui le ubicazioni e mantieni separati i cestini.</p>'+s.orders.filter(o=>!["Preparato","Spedito"].includes(M.status(o))).map(o=>'<article><label><input type="checkbox" data-pick="'+o.id+'" '+(picked.has(o.id)?"checked":"")+' '+(o.owner&&o.owner!==s.operator?"disabled":"")+'>'+o.id+' · '+esc(o.buyer)+' '+badge(o)+'</label></article>').join("")+button("startBatch","Inizia prelievo selezionato")}
+else if(view==="pack"){main.innerHTML='<h2>CarCode Pack · simulazione</h2><p>Nessuna stampa o spedizione reale.</p>'+s.orders.filter(o=>["Preparato","Spedito"].includes(M.status(o))).map(o=>'<article>'+badge(o)+'<h3>'+o.id+'</h3><p>Cestino: '+esc(o.basket||"Non assegnato")+'</p>'+button("ship",o.printed?"Etichetta già stampata":"Simula stampa e spedizione",o.id,o.printed?"disabled":"")+'</article>').join("")}
+else if(view==="history"){let done=s.orders.filter(o=>o.preparedAt);main.innerHTML='<h2>Statistiche e storico</h2><div class="grid"><article><strong>'+done.length+'</strong> Ordini preparati</article><article><strong>'+s.orders.reduce((a,o)=>a+o.lines.reduce((n,l)=>n+l.done,0),0)+'</strong> Pezzi prelevati</article></div>'+s.events.slice().reverse().map(e=>'<article><b>'+esc(e.type)+'</b> · '+esc(e.id||e.sku||"")+'<br><small>'+fmt(e.at)+'</small></article>').join("")}
+else if(view==="settings"){main.innerHTML='<h2>Impostazioni DEMO</h2><p>Windows e Pack simulati. Nessuna connessione, OTP o dati reali.</p><label>Volume avvisi: '+s.volume+'% <input id="volume" type="range" min="10" max="100" value="'+s.volume+'"></label>'+button("sound","Prova avviso")+'<h3>Codici di prova</h3>'+M.products.map(p=>'<article><b>'+esc(p.variant)+'</b><br>'+p.sku+'<br>'+p.ean+'</article>').join("")+'<h3>Richieste variante (Windows simulato)</h3>'+s.requests.map((r,i)=>'<article>'+esc(r.sku)+' · '+esc(r.variant)+' · '+esc(r.ean)+' · '+(r.approved?"Accettata":"In attesa")+(r.approved?"":button("approve","Accetta in Windows DEMO",String(i)))+'</article>').join("")+button("unlock","Simula rilascio ordine altro palmare")+button("reset","Ripristina ordini fittizi")}
+save();window.CarCodeNative?.widgetStatus(s.orders.filter(o=>!["Preparato","Spedito"].includes(M.status(o))).length,s.orders.filter(o=>["Preparato","Spedito"].includes(M.status(o))).length,Date.now());
+}
+function receive(value){let code=M.norm(value);if(!code)return;let result;
+if(mode==="pick"){result=M.scan(s,code);render();beep(result.kind,result.message);if(result.kind==="complete"&&s.active.every(id=>["Preparato","Spedito"].includes(M.status(M.find(s,id)))))window.CarCodeNative?.showLookupResults();return}
+if(mode==="inventory"){let p=M.product(s,code);if(!p){beep("error","Prodotto non riconosciuto");return}s.inventory[p.sku]=(s.inventory[p.sku]||0)+1;render();beep("ok",p.variant+" · "+s.inventory[p.sku]+" contati");return}
+if(mode==="basket"){let ok=M.basket(s,basketOrder,code);if(ok){mode=s.active.length?"pick":"lookup";render();window.CarCodeNative?.showLookupResults()}beep(ok?"ok":"error",ok?"Cestino associato":"Cestino già usato o non valido");return}
+results=M.lookup(s,code);view="scan";detail="";render();beep(results.length?"ok":"error",results.length?results.length+" ordini trovati":"Nessun ordine trovato");if(results.length)window.CarCodeNative?.showLookupResults();
+}
+window.receiveScan=receive;window.cameraLookup=receive;window.cameraRefresh=()=>window.CarCodeNative?.cameraSyncStatus("Windows DEMO · offline");
+function launch(){document.activeElement?.blur();if(window.CarCodeNative)CarCodeNative.scan();else beep("warn","Fotocamera disponibile nell'app Android")}
+$("scanButton").onclick=launch;$("manual").onsubmit=e=>{e.preventDefault();let val=$("code").value;$("code").value="";receive(val);document.activeElement?.blur()};
+document.querySelector("nav").onclick=e=>{let b=e.target.closest("[data-view]");if(b)go(b.dataset.view)};
+$("content").addEventListener("change",e=>{let x=e.target;if(x.id==="filter"){filter=x.value;render()}if(x.id==="volume"){s.volume=Number(x.value);render()}if(x.dataset.pick){if(x.checked)picked.add(x.dataset.pick);else picked.delete(x.dataset.pick)}});
+$("content").addEventListener("input",e=>{if(e.target.id==="query"){query=e.target.value;const at=e.target.selectionStart;render();$("query").focus();$("query").setSelectionRange(at,at)}});
+$("content").onclick=e=>{let b=e.target.closest("[data-action]");if(!b||b.disabled)return;let a=b.dataset.action,id=b.dataset.id,[oid,sku]=id.split("|"),o=M.find(s,id);
+switch(a){case"filter":filter=id;go("orders");return;case"detail":view="orders";detail=id;break;case"back":detail="";break;case"clear":results=null;break;case"start":case"startBatch":{let ids=a==="start"?[id]:[...picked];if(!M.start(s,ids)){beep("error","Ordine già assegnato, completo o selezione non valida");return}mode="pick";view="scan";results=null;detail="";break}case"pause":mode="lookup";view="scan";results=null;break;case"resume":mode="pick";view="scan";break;case"batch":picked=new Set();go("batch");return;case"inventory":mode="inventory";view="scan";break;case"inventoryUndo":s.inventory[id]=Math.max(0,(s.inventory[id]||0)-1);break;case"packView":go("pack");return;case"undo":M.undo(s,oid,sku);break;case"missing":{let l=M.find(s,oid).lines.find(x=>x.sku===sku);let v=l.issue?"":prompt("Motivo: Mancante o Danneggiato","Mancante");if(v!==null)M.issue(s,oid,sku,v);break}case"variant":{let p=pFor(id),v=prompt("Variante corretta",p.variant),ean=v!==null?prompt("EAN alternativo (facoltativo)",""):null;if(v!==null&&ean!==null&&v.trim())s.requests.push({sku:id,variant:v,ean:M.norm(ean),approved:false});break}case"approve":s.requests[+id].approved=true;break;case"basket":basketOrder=id;mode="basket";view="scan";break;case"ship":beep(M.pack(s,id)?"complete":"warn",o.printed?"Stampa/spedizione simulata · nessuna duplicazione":"Ordine non pronto");break;case"photo":$("photoContent").innerHTML=picture(pFor(id));$("photoDialog").showModal();return;case"sound":beep("error","Prova avviso acustico");return;case"unlock":s.orders.filter(x=>x.owner!==s.operator&&!x.shippedAt).forEach(x=>x.owner="");break;case"reset":if(confirm("Ripristinare la demo?")){s=M.fresh();mode="lookup";go("scan");return}break}
+render();document.activeElement?.blur()};
+$("closePhoto").onclick=()=>$("photoDialog").close();
+window.handleBack28=()=>{if($("photoDialog").open){$("photoDialog").close();return true}if(detail){detail="";render();return true}if(view!=="scan"){go("scan");return true}if(results){results=null;render();return true}if(mode!=="lookup"){mode="lookup";render();return true}return true};
+window.openWidgetAction=()=>{view="scan";detail="";results=null;render();launch()};
+render();window.CarCodeNative?.ready();
+})(DemoModel);
