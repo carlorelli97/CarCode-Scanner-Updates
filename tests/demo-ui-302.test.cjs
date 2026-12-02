@@ -9,3 +9,5 @@ for(const [name,fn] of Object.entries({
 "blocco spedito":()=>{let t=model.fresh(),o=t.orders[4],a=o.lines[0];model.manualAdd(t,o.id,a.sku);model.manualAdd(t,o.id,a.sku);assert.equal(model.pack(t,o.id),true);assert.equal(model.undo(t,o.id,a.sku,true),false);assert.equal(model.manualAdd(t,o.id,a.sku).kind,"error")},
 "pulsanti visibili":()=>{assert.match(js,/button\("manualPlus","\+1"/);assert.match(js,/button\("manualMinus","−1"/)}
 }))test(name,fn);
+
+test("riuso buffer fotocamera",()=>{assert.match(scanner,/System\.arraycopy\(data,0,frameLuma/);assert.match(scanner,/rotatedLuma==null/);assert.doesNotMatch(scanner,/Arrays\.copyOf\(data/)});test("ricerca con indice cache",()=>assert.match(js,/orderSearchCache=new WeakMap/));test("salvataggi solo se cambia stato",()=>assert.match(js,/snapshot!==savedSnapshot/));test("widget solo se cambiano i contatori",()=>assert.match(js,/counts!==lastWidgetCounts/));test("ricerca raggruppata per fotogramma",()=>assert.match(js,/requestAnimationFrame/));
