@@ -4,6 +4,7 @@ function backRoute28(media,details,screen,lookup,packing){
  if(screen!=='scan')return 'home'; if(lookup&&!packing)return 'clear'; return 'stay';
 }
 window.handleBack28=function(){
+ document.activeElement?.blur();window.CarCodeNative?.hideKeyboard();
  if(window.closeFullMedia?.())return true;
  const screen=document.querySelector('main section.active')?.id;
  const route=backRoute28(false,detailId,screen,lookupCode,packing);
