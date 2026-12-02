@@ -1,4 +1,4 @@
-name: Compila Scanner 3.0 DEMO offline
+name: Compila Scanner 3.0.1 DEMO offline
 on:
   push:
     branches: [demo-scanner-3.0-offline]
@@ -28,15 +28,16 @@ jobs:
       - name: Verifica APK e isolamento
         run: |
           set -euo pipefail
-          cp app/build/outputs/apk/debug/app-debug.apk CarCode-Scanner-3.0-DEMO.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose CarCode-Scanner-3.0-DEMO.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0-DEMO.apk | grep "package: name='it.carcode.scanner.demo'"
-          if "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions CarCode-Scanner-3.0-DEMO.apk | grep -q 'android.permission.INTERNET'; then
+          cp app/build/outputs/apk/debug/app-debug.apk CarCode-Scanner-3.0.1-DEMO.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose CarCode-Scanner-3.0.1-DEMO.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0.1-DEMO.apk | grep "package: name='it.carcode.scanner.demo'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CarCode-Scanner-3.0.1-DEMO.apk | grep "versionName='3.0.1-demo'"
+          if "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions CarCode-Scanner-3.0.1-DEMO.apk | grep -q 'android.permission.INTERNET'; then
             echo "Permesso internet non consentito in demo"
             exit 1
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: CarCode-Scanner-3.0-DEMO
-          path: CarCode-Scanner-3.0-DEMO.apk
+          name: CarCode-Scanner-3.0.1-DEMO
+          path: CarCode-Scanner-3.0.1-DEMO.apk
           if-no-files-found: error
