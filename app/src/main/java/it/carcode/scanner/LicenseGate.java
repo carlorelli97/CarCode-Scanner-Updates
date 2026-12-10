@@ -98,7 +98,7 @@ final class LicenseGate {
         brand.addView(build,new LinearLayout.LayoutParams(-2,-2));
         add(page,brand,0);
         add(page,label("Attiva il palmare",28,TEXT,true),8);
-        add(page,label("Abbina lo scanner al CarCode Windows della tua azienda.",15,MUTED,false),5);
+        add(page,label("Abbina il palmare a CarCode Windows. Se abilitato, riceverà gli ordini senza un secondo accesso.",15,MUTED,false),5);
 
         LinearLayout device=card();
         add(page,device,14);
@@ -201,6 +201,27 @@ final class LicenseGate {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setPadding(dp(12),dp(9),dp(12),dp(9));
         add(page,status,9);
+        TextView updateStatus=label("",13,MUTED,false);
+        updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        updateStatus.setVisibility(View.GONE);
+        Button download=button("Apri download ufficiale",true,()->{});
+        download.setVisibility(View.GONE);
+        Button update=button("Controlla aggiornamenti",false,()->{
+            updateStatus.setVisibility(View.VISIBLE);
+            updateStatus.setText("Controllo aggiornamenti in corso…");
+            download.setVisibility(View.GONE);
+            host.checkActivationUpdates((message,url)->{
+                if(closed)return;
+                updateStatus.setText(message);
+                if(url!=null){
+                    download.setOnClickListener(v->host.openUpdateDownload(url));
+                    download.setVisibility(View.VISIBLE);
+                }
+            });
+        });
+        add(page,update,10);
+        add(page,updateStatus,4);
+        add(page,download,4);
         page.setFocusableInTouchMode(true);
         page.requestFocus(); // The numerical keyboard should open only on demand.
         block(client.associated()?"Controllo della licenza salvata…":"Inserisci il codice di 6 cifre generato su Windows.",false);
@@ -381,6 +402,7 @@ final class LicenseGate {
         nextCheck=SystemClock.elapsedRealtime()+60000;
         updateFields();
         if(!allowed)setStatus(pair?"Associazione in corso…":"Verifica della licenza in corso…",false);
+        final String previousArchive=client.archiveMode();
         worker.execute(()->{
             JSONObject response=null;
             String error=null;
@@ -412,6 +434,7 @@ final class LicenseGate {
                     overlay.setVisibility(View.GONE);
                     host.getWindow().setSoftInputMode(originalKeyboardMode);
                     if(!started){started=true;host.startLicensedWeb();}
+                    else if(pair||!previousArchive.equals(client.archiveMode()))host.archiveContextChanged(pair);
                     host.licenseVisible(true);
                 }else if(reply!=null&&reply.optBoolean("ok")){
                     block("Licenza non attiva o palmare revocato. Contatta l’amministratore.",true);

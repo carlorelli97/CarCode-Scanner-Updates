@@ -12,12 +12,12 @@ const filterStatus=document.createElement('div');filterStatus.id='filterStatus';
 function list25(filter='all'){orderFilter25=filter;detailId=null;orderPage=0;$('orderSearch').value='';tab('orders');}
 function home25(mode){if(state.current){packing=true;tab('scan');return;}autoPack25=mode==='pack';packing=autoPack25;lookupCode='';tab('scan');document.activeElement?.blur();window.CarCodeNative?.hideKeyboard();}
 dash25.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>b.dataset.filter==='closed'?tab('history'):list25(b.dataset.filter));
-$('dashSettings').onclick=()=>tab('settings');$('dashFind').onclick=()=>home25('find');$('dashList').onclick=()=>list25();$('dashScan').onclick=()=>{home25('pack');$('cameraBtn').click();};$('dashSync').onclick=async()=>{if(!config){tab('settings');syncDetails.open=true;return;}await remote('pull');};$('dashStats').onclick=()=>tab('history');
+$('dashSettings').onclick=()=>tab('settings');$('dashFind').onclick=()=>home25('find');$('dashList').onclick=()=>list25();$('dashScan').onclick=()=>{home25('pack');$('cameraBtn').click();};$('dashSync').onclick=async()=>{if(!canSync()){tab('settings');syncDetails.open=true;return;}await remote('pull');};$('dashStats').onclick=()=>tab('history');
 const stats25=document.createElement('div');stats25.id='operatorStats';stats25.className='panel';$('history').prepend(stats25);
 const prevRemote25=remote;remote=async function(action,body={}){const ok=await prevRemote25(action,body);if(ok){lastSync25=Date.now();syncFailed25=false;}else syncFailed25=true;refreshStatus25();return ok;};
 const prevApply25=applyRemote;applyRemote=function(x){lastSync25=Date.now();syncFailed25=false;prevApply25(x);};
 window.syncHealth25=function(ok){syncFailed25=!ok;if(ok)lastSync25=Date.now();refreshStatus25();};
-function refreshStatus25(){const n=$('dashStatus');if(!n)return;n.textContent=!config?'Archivio locale':syncFailed25?'Connessione da verificare · consultazione cache':lastSync25?'Sincronizzato '+new Date(lastSync25).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'In attesa di sincronizzazione';}
+function refreshStatus25(){const n=$('dashStatus');if(!n)return;n.textContent=managed?automaticStatus():!config?'Archivio locale':syncFailed25?'Connessione da verificare · consultazione cache':lastSync25?'Sincronizzato '+new Date(lastSync25).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'In attesa di sincronizzazione';}
 // The existing exact-id / SKU / EAN lookup remains read-only unless the operator selects packing.
 const prevReceive25=receiveScan;let scanInFlight25=false;
 const cameraLookupBase25=window.cameraLookup;

@@ -1,16 +1,16 @@
-name: Verifica release definitiva Scanner 3.0.6
+name: Verifica Scanner 3.0.6 con archivio aziendale
 on:
   push:
-    branches: [release-scanner-3.0.6]
+    branches: [verify/scanner-306-archivio-aziendale]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: scanner-release-306
+  group: scanner-archive-verify-306
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/release-scanner-3.0.6'
+    if: github.ref == 'refs/heads/verify/scanner-306-archivio-aziendale'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:

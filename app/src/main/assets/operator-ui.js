@@ -12,15 +12,18 @@ const nav=document.querySelector('nav');nav.innerHTML='<button data-tab="scan" c
 nav.querySelectorAll('button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 const settings=document.createElement('section');settings.id='settings';document.querySelector('main').append(settings);
 function details(title,content){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=title;d.append(s,...content);settings.append(d);return d;}
-const orderPanels=Array.from($('orders').children);const listPanel=$('list').closest('.panel');const syncDetails=details('Collegamento Google',[syncPanel]);
-details('Caricamento locale e ordine di prova',orderPanels.filter(p=>p!==syncPanel&&p!==listPanel));
+const orderPanels=Array.from($('orders').children);const listPanel=$('list').closest('.panel');const syncDetails=details(managed?'Archivio ordini':'Collegamento Google',[syncPanel]);
+const localOrdersDetails=details('Caricamento locale e ordine di prova',orderPanels.filter(p=>p!==syncPanel&&p!==listPanel));
+if(managed)localOrdersDetails.hidden=true;
+const archiveWrite=$('catalogFile').closest('.panel');
 const archiveDetails=details('Archivio SKU, varianti ed EAN',Array.from($('archive').children));
+if(managed)archiveWrite.hidden=true;
 const refresh=$('refreshSync');const toolsBar=document.createElement('div');toolsBar.className='order-tools';const search=document.createElement('input');search.id='orderSearch';search.placeholder='Nome, cognome o numero ordine';search.autocomplete='off';refresh.textContent='↻ Aggiorna';refresh.className='primary';toolsBar.append(search,refresh);listPanel.insertBefore(toolsBar,$('list'));
 const operator=$('operator'),operatorLabel=operator.previousElementSibling;const setup=document.createElement('details');setup.id='operatorSetup';const summary=document.createElement('summary');setup.append(summary);operatorLabel.before(setup);setup.append(operatorLabel,operator);setup.open=!operator.value.trim();
 function operatorText(){summary.textContent=operator.value.trim()?'Operatore: '+operator.value.trim()+' · Modifica':'Imposta nome operatore';}operator.addEventListener('change',()=>{operatorText();if(operator.value.trim())setup.open=false;});operatorText();
 const statusTag=document.querySelector('header .tag');const hint=document.createElement('div');hint.id='setupHint';hint.innerHTML='Collega CarCode al registro condiviso per ricevere gli ordini.<button class="primary" id="setupLink">Configura collegamento</button>';$('scan').prepend(hint);$('setupLink').onclick=()=>{tab('settings');syncDetails.open=true;};
 const uiRender=render;
-render=function(){uiRender();const connected=!!config;hint.hidden=connected;statusTag.textContent=connected?'GOOGLE':'LOCALE';statusTag.style.color=connected?'#83ddb7':'#a6b9d0';if(!visibleTab('orders'))return;const ids=Object.keys(state.orders);$('list').querySelectorAll('[data-index]').forEach(b=>{const o=state.orders[ids[+b.dataset.index]];if(connected&&o?.owner&&o.owner!==device){b.disabled=true;b.append(document.createTextNode(' · In lavorazione'));}});};
+render=function(){uiRender();const connected=!!config;hint.hidden=connected;statusTag.textContent=managed?(managedLoaded&&!managedFailure?'ARCHIVIO':'IN ATTESA'):connected?'GOOGLE':'LOCALE';statusTag.style.color=managed?(managedLoaded&&!managedFailure?'#83ddb7':'#a6b9d0'):connected?'#83ddb7':'#a6b9d0';if(!visibleTab('orders'))return;const ids=Object.keys(state.orders);$('list').querySelectorAll('[data-index]').forEach(b=>{const o=state.orders[ids[+b.dataset.index]];if(connected&&o?.owner&&o.owner!==device){b.disabled=true;b.append(document.createTextNode(' · In lavorazione'));}});};
 let searchTimer;search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{orderPage=0;render();},120)});
 let skuTimer;$('search').oninput=()=>{clearTimeout(skuTimer);skuTimer=setTimeout(()=>{catalogPage=0;render()},120)};
 archiveDetails.addEventListener('toggle',()=>{if(archiveDetails.open&&visibleTab('settings'))render()});
@@ -29,10 +32,16 @@ syncDetails.open=!config;document.querySelector('footer').textContent='Creato da
 const camera=$('cameraBtn');camera.textContent='▣  SCANSIONA BARCODE';const scanPanel=$('scanForm').closest('.panel');scanPanel.insertBefore(camera,$('scanForm'));$('code').placeholder='Barcode pistola / inserimento manuale';
 render();
 // Version and updater remain visible without exposing technical settings.
-document.querySelector('header small').textContent='PREPARAZIONE ORDINI · 3.0.4';
+let versioneInstallata = '';
+try {
+    const v = window.CarCodeNative?.appVersion();
+    if (typeof v === 'string' && /^\d+(?:\.\d+){1,3}$/.test(v)) versioneInstallata = v;
+} catch (_) {}
+document.querySelector('header small').textContent='PREPARAZIONE ORDINI'+(versioneInstallata?' · '+versioneInstallata:'');
 const updatePanel=document.createElement('div');
 updatePanel.className='panel';
-updatePanel.innerHTML='<h2>Versione 3.0.4</h2><p class="muted">Controllo automatico all’apertura.</p><button class="primary wide" id="checkUpdates">Controlla aggiornamenti</button>';
+updatePanel.innerHTML='<h2></h2><p class="muted">Controllo automatico all’apertura.</p><button class="primary wide" id="checkUpdates">Controlla aggiornamenti</button>';
+updatePanel.querySelector('h2').textContent=versioneInstallata?'Versione '+versioneInstallata:'Aggiornamenti';
 details('Aggiornamenti CarCode',[updatePanel]);
 $('checkUpdates').onclick=()=>{if(window.CarCodeNative)CarCodeNative.checkUpdates();};
 const dashboard=document.createElement('div');
