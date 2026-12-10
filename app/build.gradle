@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
     namespace 'it.carcode.scanner'
     compileSdk 35
-    defaultConfig { applicationId 'it.carcode.scanner'; minSdk 23; targetSdk 34; versionCode 22; versionName '3.0.4' }
+    defaultConfig { applicationId 'it.carcode.scanner'; minSdk 23; targetSdk 34; versionCode 23; versionName '3.0.5' }
 }
 dependencies { implementation 'com.google.zxing:core:3.5.3' }

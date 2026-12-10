@@ -17,7 +17,10 @@ import java.util.UUID;
 import org.json.JSONObject;
 
 final class CompanyLicense {
-    private static final String ENDPOINT="https://script.google.com/macros/s/AKfycbzZnQ5HCHPpQOixIWDPla5NHVFiRgRsg-NFN280bYVuwKuW8Frz7WppzE__YT36I6g/exec";
+    private static final String LEGACY_ENDPOINT="https://script.google.com/macros/s/AKfycbzZnQ5HCHPpQOixIWDPla5NHVFiRgRsg-NFN280bYVuwKuW8Frz7WppzE__YT36I6g/exec";
+    private static final String OFFICIAL_ENDPOINT="https://script.google.com/macros/s/AKfycbzJwFcFfck46z1GF10T0HdsDDzhCiOKjEUGs2tiqxlK_3ySRii62sbQRr1WiAAMlPbn/exec";
+    private static final String OFFICIAL_REALM="official";
+    private static final String LEGACY_REALM="legacy";
     private static final String ALIAS="carcode.scanner.company.v1";
     private final SharedPreferences prefs;
     final String device;
@@ -37,7 +40,7 @@ final class CompanyLicense {
     boolean associated(){return prefs.contains("binding");}
     void save(JSONObject r)throws Exception{
         if(!device.equals(r.optString("dispositivo"))||r.optString("id").isEmpty()||r.optString("token").length()!=72)throw new IllegalArgumentException("Risposta non valida");
-        JSONObject data=new JSONObject().put("id",r.getString("id")).put("token",r.getString("token"));
+        JSONObject data=new JSONObject().put("id",r.getString("id")).put("token",r.getString("token")).put("realm",OFFICIAL_REALM);
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key(true));c.updateAAD(device.getBytes(StandardCharsets.UTF_8));
         String value=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(data.toString().getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
         if(!prefs.edit().putString("binding",value).commit())throw new IllegalStateException("Associazione non salvata");
@@ -49,9 +52,14 @@ final class CompanyLicense {
     }
     void clear(){prefs.edit().remove("binding").commit();}
     JSONObject call(String action,String version,String otp)throws Exception{
-        JSONObject d="scanner_verifica".equals(action)?load():new JSONObject();
+        boolean check="scanner_verifica".equals(action);
+        if(!check&&!"scanner_associa".equals(action))throw new IllegalArgumentException("Operazione non valida");
+        JSONObject d=check?load():new JSONObject();
+        String realm=check?d.optString("realm",LEGACY_REALM):OFFICIAL_REALM;
+        if(!OFFICIAL_REALM.equals(realm)&&!LEGACY_REALM.equals(realm))throw new SecurityException("Servizio licenza sconosciuto");
+        d.remove("realm");
         d.put("azione",action).put("dispositivo",device).put("versione",version);if(otp!=null)d.put("otp",otp);
-        URL url=new URL(ENDPOINT);
+        URL url=new URL(OFFICIAL_REALM.equals(realm)?OFFICIAL_ENDPOINT:LEGACY_ENDPOINT);
         for(int i=0;i<4;i++){
             HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("Accept","application/json");
             try{

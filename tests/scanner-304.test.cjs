@@ -12,7 +12,7 @@ test('quantità condivise con server',()=>{assert.match(sync,/state\.orders\[id\
 test('riuso buffer camera',()=>{assert.match(activity,/System\.arraycopy\(data,0,frameLuma/);assert.match(activity,/rotatedLuma==null/)});
 test('guida orizzontale e orientamento salvato',()=>assert.match(activity,/horizontal_302",true/));
 test('licenza vera obbligatoria',()=>{assert.match(main,/license!=null&&license\.usable\(\)/);assert.match(main,/new LicenseGate/);assert.match(main,/license\.start\(\)/)});
-test('aggiornamenti ufficiali',()=>{assert.match(main,/CURRENT="3\.0\.4"/);assert.match(main,/releases\/latest/)});
+test('aggiornamenti ufficiali',()=>{assert.match(main,/CURRENT="3\.0\.5"/);assert.match(main,/releases\/latest/)});
 test('tastiera chiusa tornando indietro',()=>assert.match(nav,/hideKeyboard/));
 test('dettaglio senza alert browser',()=>assert.doesNotMatch(widget,/window\.alert\(/));
 test('widget evita aggiornamenti invariati',()=>assert.match(widget,/\[open,done\]\.join/));
