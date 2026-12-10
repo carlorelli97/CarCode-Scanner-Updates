@@ -58,3 +58,26 @@ jobs:
       - name: Elimina chiave temporanea
         if: always()
         run: rm -f "$RUNNER_TEMP/carcode.p12"
+  publish:
+    needs: release
+    if: github.ref == 'refs/heads/release-scanner-3.0.5'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CarCode-Scanner-3.0.5
+      - name: Pubblica Scanner 3.0.5 dopo le verifiche di firma
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s CarCode-Scanner-3.0.5.apk
+          sha256sum CarCode-Scanner-3.0.5.apk > CarCode-Scanner-3.0.5.apk.sha256
+          if gh release view v3.0.5 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "La 3.0.5 esiste già; nessun file sovrascritto." >&2
+            exit 1
+          fi
+          gh release create v3.0.5 CarCode-Scanner-3.0.5.apk CarCode-Scanner-3.0.5.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "CarCode Scanner 3.0.5" --notes "Per i nuovi palmari l'abbinamento da Windows ora usa il servizio licenze ufficiale. Le associazioni già salvate continuano a usare il loro servizio originale. Nessuna modifica alla sincronizzazione degli ordini."
