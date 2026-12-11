@@ -1,0 +1,59 @@
+name: Pubblica Scanner 3.0.6 verificato
+on:
+  push:
+    branches: ['release/scanner-306-verified']
+    paths: ['.github/workflows/publish-scanner-306-verified.yml']
+concurrency:
+  group: publish-scanner-306
+  cancel-in-progress: false
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Controlla provenienza ed esito del pacchetto verificato
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48673137963" > run.json
+          jq -e '.head_sha == "4f006c23624794927aac94634efab6e1818196f8" and .head_branch == "verify/scanner-306-archivio-aziendale" and .status == "completed" and .conclusion == "success"' run.json >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16469600001" > artifact.json
+          jq -e '.name == "CarCode-Scanner-3.0.6" and .expired == false and .digest == "sha256:c8e32959a421ac7d5a812950dc7a162cc44886f50981bcd4f755ef8538fcdf21" and .workflow_run.id == 48673137963' artifact.json >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v3.0.5
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16469600001/zip" > verified.zip
+          echo 'c8e32959a421ac7d5a812950dc7a162cc44886f50981bcd4f755ef8538fcdf21  verified.zip' | sha256sum -c
+          python3 -c 'import zipfile,pathlib; z=zipfile.ZipFile("verified.zip"); assert z.namelist()==["CarCode-Scanner-3.0.6.apk"]; assert z.testzip() is None; pathlib.Path("CarCode-Scanner-3.0.6.apk").write_bytes(z.read("CarCode-Scanner-3.0.6.apk"))'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - name: Verifica APK, firma originale, versione e aggiornamento
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          gh release download v3.0.5 --repo "$GITHUB_REPOSITORY" --pattern 'CarCode-Scanner-3.0.5.apk'
+          apksigner verify --verbose --print-certs CarCode-Scanner-3.0.5.apk > old-signature.txt
+          apksigner verify --verbose --print-certs CarCode-Scanner-3.0.6.apk > new-signature.txt
+          for f in old-signature.txt new-signature.txt; do
+            grep -Fi 'certificate SHA-256 digest: 4339103765e53fed9e4d3a16694439f318fdcbc4a85b4f1ef74185f8e480c1d2' "$f"
+          done
+          aapt dump badging CarCode-Scanner-3.0.6.apk > package.txt
+          grep -F "package: name='it.carcode.scanner' versionCode='24' versionName='3.0.6'" package.txt
+          sha256sum CarCode-Scanner-3.0.6.apk > CarCode-Scanner-3.0.6.apk.sha256
+          sha256sum -c CarCode-Scanner-3.0.6.apk.sha256
+      - name: Pubblica soltanto il pacchetto gia verificato
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = v3.0.5
+          sha256sum -c CarCode-Scanner-3.0.6.apk.sha256
+          gh release create v3.0.6 --repo "$GITHUB_REPOSITORY" --target 4f006c23624794927aac94634efab6e1818196f8 --latest --title "CarCode Scanner 3.0.6" --notes "Abbinamento OTP con Windows, archivio automatico aziendale quando autorizzato dal servizio licenze, configurazioni precedenti conservate e schermata di associazione migliorata. Test automatici ed emulatore superati; il collegamento al servizio aziendale va verificato durante la prima attivazione." CarCode-Scanner-3.0.6.apk CarCode-Scanner-3.0.6.apk.sha256
